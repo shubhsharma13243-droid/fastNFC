@@ -1,20 +1,12 @@
 const router = require("express").Router();
 const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
 const auth = require("../middleware/auth");
 const wrap = require("../middleware/wrap");
 const Business = require("../models/Business");
-
-const uploadDir = path.join(__dirname, "../uploads");
-fs.mkdirSync(uploadDir, { recursive: true });
+const uploadToCloud = require("../utils/cloudinary");
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: uploadDir,
-    filename: (req, file, cb) =>
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e6)}${path.extname(file.originalname).toLowerCase()}`),
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 3 * 1024 * 1024 }, // 3 MB
   fileFilter: (req, file, cb) => cb(null, /^image\/(png|jpe?g|webp)$/.test(file.mimetype)),
 });
@@ -53,8 +45,8 @@ router.post(
   upload.fields([{ name: "logo", maxCount: 1 }, { name: "cover", maxCount: 1 }]),
   wrap(async (req, res) => {
     const update = {};
-    if (req.files?.logo) update.logoUrl = `/uploads/${req.files.logo[0].filename}`;
-    if (req.files?.cover) update.coverUrl = `/uploads/${req.files.cover[0].filename}`;
+    if (req.files?.logo) update.logoUrl = await uploadToCloud(req.files.logo[0].buffer);
+    if (req.files?.cover) update.coverUrl = await uploadToCloud(req.files.cover[0].buffer);
     if (!Object.keys(update).length)
       return res.status(400).json({ message: "Upload a PNG, JPG or WebP image under 3 MB" });
     const business = await Business.findOneAndUpdate({ owner: req.userId }, update, { new: true });
