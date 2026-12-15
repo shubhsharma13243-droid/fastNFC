@@ -23,7 +23,7 @@ router.get(
 );
 
 // Only these fields can be changed from the dashboard (slug and owner stay fixed)
-const EDITABLE = ["name", "description", "phone", "hours", "services", "links"];
+const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu"];
 
 router.put(
   "/me",
@@ -32,6 +32,24 @@ router.put(
     EDITABLE.forEach((f) => {
       if (req.body[f] !== undefined) update[f] = req.body[f];
     });
+
+    if (update.tableOrdering !== undefined) update.tableOrdering = Boolean(update.tableOrdering);
+
+    if (update.tableCount !== undefined)
+      update.tableCount = Math.min(100, Math.max(0, parseInt(update.tableCount, 10) || 0));
+
+    // keep only complete dishes and clean them up before saving
+    if (Array.isArray(update.menu))
+      update.menu = update.menu
+        .filter((i) => i.name?.trim() && String(i.price).trim() !== "" && Number(i.price) >= 0)
+        .map((i) => ({
+          _id: i._id,
+          name: i.name.trim(),
+          price: Number(i.price),
+          category: (i.category || "").trim(),
+          available: i.available !== false,
+        }));
+
     const business = await Business.findOneAndUpdate({ owner: req.userId }, update, {
       new: true,
       runValidators: true,
@@ -39,7 +57,6 @@ router.put(
     res.json(business);
   })
 );
-
 router.post(
   "/me/images",
   upload.fields([{ name: "logo", maxCount: 1 }, { name: "cover", maxCount: 1 }]),

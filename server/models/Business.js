@@ -16,6 +16,17 @@ const businessSchema = new mongoose.Schema(
       default: () => DAYS.map((day) => ({ day, time: "9:00 AM - 6:00 PM" })),
     },
     services: [{ _id: false, name: String, price: String }],
+     // NEW: table ordering for cafes and restaurants (off by default)
+    tableOrdering: { type: Boolean, default: false },
+    tableCount: { type: Number, default: 0, min: 0, max: 100 },
+    menu: [
+      {
+        name: { type: String, required: true, trim: true },
+        price: { type: Number, required: true, min: 0 },
+        category: { type: String, default: "" },
+        available: { type: Boolean, default: true },
+      },
+    ],
     links: {
       instagram: { type: String, default: "" },
       facebook: { type: String, default: "" },

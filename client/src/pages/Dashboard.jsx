@@ -36,14 +36,16 @@ export default function Dashboard() {
   const setHour = (i, time) => setField("hours", b.hours.map((h, n) => (n === i ? { ...h, time } : h)));
   const setService = (i, key, value) =>
     setField("services", b.services.map((s, n) => (n === i ? { ...s, [key]: value } : s)));
+    const setMenuItem = (i, key, value) =>
+    setField("menu", (b.menu || []).map((m, n) => (n === i ? { ...m, [key]: value } : m)));
 
   async function save() {
     try {
-      const { name, description, phone, hours, services, links } = b;
-      const saved = await api.saveMine({
-        name, description, phone, hours, links,
-        services: services.filter((s) => s.name?.trim()),
-      });
+     const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu } = b;
+const saved = await api.saveMine({
+  name, description, phone, hours, links, tableOrdering, tableCount, menu,
+  services: services.filter((s) => s.name?.trim()),
+});
       setB(saved);
       flash("Changes saved");
     } catch (err) {
@@ -139,7 +141,7 @@ export default function Dashboard() {
             </button>
           </section>
 
-          <section className="panel">
+                  <section className="panel">
             <h2>Business hours</h2>
             {b.hours.map((h, i) => (
               <label className="hour" key={h.day}>{h.day}
@@ -147,6 +149,107 @@ export default function Dashboard() {
               </label>
             ))}
           </section>
+
+          <section className="panel">
+            <h2>Extra features</h2>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!b.tableOrdering}
+                onChange={(e) => setField("tableOrdering", e.target.checked)}
+              />
+              Table ordering (for cafes and restaurants)
+            </label>
+            <p className="muted small">
+              Customers tap the card on their table, pick items from your menu, and you accept the
+              order. Leave this off for gyms, shops and other businesses.
+            </p>
+          </section>
+                    {b.tableOrdering && (
+            <>
+              <section className="panel">
+                <h2>Restaurant menu (for table orders)</h2>
+                {(b.menu || []).map((item, i) => (
+                  <div className="row" key={item._id || i}>
+                    <input
+                      value={item.name || ""}
+                      placeholder="Dish name"
+                      onChange={(e) => setMenuItem(i, "name", e.target.value)}
+                    />
+                    <input
+                      className="price"
+                      type="number"
+                      min="0"
+                      value={item.price ?? ""}
+                      placeholder="Price"
+                      onChange={(e) => setMenuItem(i, "price", e.target.value)}
+                    />
+                    <input
+                      value={item.category || ""}
+                      placeholder="Category, e.g. Starters"
+                      onChange={(e) => setMenuItem(i, "category", e.target.value)}
+                    />
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={item.available !== false}
+                        onChange={(e) => setMenuItem(i, "available", e.target.checked)}
+                      />
+                      Available
+                    </label>
+                    <button
+                      className="btn ghost"
+                      onClick={() => setField("menu", b.menu.filter((_, n) => n !== i))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button
+                  className="btn ghost"
+                  onClick={() =>
+                    setField("menu", [...(b.menu || []), { name: "", price: "", category: "", available: true }])
+                  }
+                >
+                  Add a dish
+                </button>
+                <p className="muted small">Every dish needs a name and a price. Incomplete rows are dropped when you save.</p>
+              </section>
+
+              <section className="panel">
+                <h2>Tables</h2>
+                <label>Number of tables
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={b.tableCount ?? 0}
+                    onChange={(e) => setField("tableCount", e.target.value)}
+                  />
+                </label>
+                <p className="muted small">
+                  Save your changes, then write each table's link onto its own NFC card, or print its QR code.
+                </p>
+                <div className="tables">
+                  {Array.from({ length: Math.min(100, Number(b.tableCount) || 0) }, (_, i) => i + 1).map((n) => {
+                    const link = `${publicUrl}/table/${n}`;
+                    return (
+                      <div className="table-card" key={n}>
+                        <strong>Table {n}</strong>
+                        <QRCodeSVG value={link} size={96} />
+                        <button
+                          className="btn ghost"
+                          onClick={() => navigator.clipboard.writeText(link).then(() => flash(`Table ${n} link copied`))}
+                        >
+                          Copy link
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
+          )}
         </div>
 
         <aside className="side">
