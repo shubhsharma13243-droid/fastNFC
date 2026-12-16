@@ -94,3 +94,26 @@ input, textarea {
 .check input { width: auto; }
 .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .8rem; }
 .table-card { display: grid; justify-items: center; gap: .5rem; border: 1.5px solid var(--line); border-radius: 12px; padding: .8rem; }
+.cover.small { height: 120px; }
+.table-page .shop-body { padding-bottom: 6rem; }
+.menu { list-style: none; margin: 0; padding: 0; }
+.menu li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid var(--line); }
+.menu li > div:first-child { display: grid; }
+.qty { display: flex; align-items: center; gap: .6rem; }
+.qty button { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font-size: 1.2rem; font-weight: 600; cursor: pointer; }
+.qty span { min-width: 1.2rem; text-align: center; font-weight: 600; }
+.cartbar { position: fixed; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; background: var(--card); border-top: 1.5px solid var(--line); padding: .8rem 1rem; }
+.cartbar .btn { width: 100%; background: var(--accent); color: var(--accent-ink); font-size: 1.05rem; padding: .9rem; }
+.status { padding: 1rem; border-radius: 12px; background: #fff6dc; font-weight: 600; }
+.status-accepted, .status-served { background: #e2f3e6; }
+.status-rejected { background: #fbe4e2; }
+.list li.total { font-weight: 700; }
+.order-view .btn { margin-top: 1rem; width: 100%; }
+.orders-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: start; }
+.order-card { background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 1rem; margin-bottom: .8rem; display: grid; gap: .6rem; }
+.order-card.new { border: 3px solid var(--accent); }
+.order-card.rejected { opacity: .65; }
+.order-card header, .order-card footer { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.order-card ul { list-style: none; margin: 0; padding: 0; }
+.order-card .row { margin: 0; }
+@media (max-width: 820px) { .orders-grid { grid-template-columns: 1fr; } }

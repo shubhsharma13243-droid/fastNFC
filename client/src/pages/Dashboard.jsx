@@ -81,6 +81,7 @@ const saved = await api.saveMine({
       <header className="dash-top">
         <strong className="brand">fastNFC</strong>
         <div className="row">
+          {b.tableOrdering && <Link className="btn" to="/orders">Orders</Link>}
           <Link className="btn ghost" to={`/b/${b.slug}`} target="_blank">View my page</Link>
           <button className="btn ghost" onClick={logout}>Log out</button>
         </div>

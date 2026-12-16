@@ -24,4 +24,8 @@ export const api = {
   saveMine: (body) => request("/business/me", json("PUT", body)),
   uploadImages: (formData) => request("/business/me/images", { method: "POST", body: formData }),
   getPublic: (slug) => request(`/public/${slug}`),
+  placeOrder: (slug, body) => request(`/public/${slug}/orders`, json("POST", body)),
+getOrder: (slug, id) => request(`/public/${slug}/orders/${id}`),
+  getOrders: () => request("/business/me/orders"),
+  setOrderStatus: (id, status) => request(`/business/me/orders/${id}`, json("PATCH", { status })),
 };

@@ -1,3 +1,4 @@
+const Order = require("../models/Order");
 const router = require("express").Router();
 const multer = require("multer");
 const auth = require("../middleware/auth");
@@ -70,5 +71,40 @@ router.post(
     res.json(business);
   })
 );
+// the cafe's orders from the last 24 hours
+router.get(
+  "/me/orders",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business) return res.status(404).json({ message: "Business not found" });
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const orders = await Order.find({ business: business._id, createdAt: { $gte: since } })
+      .sort({ createdAt: -1 })
+      .limit(100);
+    res.json(orders);
+  })
+);
 
+// the owner accepts, rejects or serves an order
+router.patch(
+  "/me/orders/:id",
+  wrap(async (req, res) => {
+    const { status } = req.body;
+    if (!["accepted", "served", "rejected"].includes(status))
+      return res.status(400).json({ message: "Bad status" });
+    if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(404).json({ message: "Order not found" });
+
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business) return res.status(404).json({ message: "Business not found" });
+
+    // the business filter means an owner can only change their own orders
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, business: business._id },
+      { status },
+      { new: true }
+    );
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    res.json(order);
+  })
+);
 module.exports = router;

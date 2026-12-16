@@ -1,0 +1,14 @@
+const mongoose = require("mongoose");
+
+const orderSchema = new mongoose.Schema(
+  {
+    business: { type: mongoose.Schema.Types.ObjectId, ref: "Business", required: true, index: true },
+    table: { type: Number, required: true },
+    items: [{ _id: false, name: String, price: Number, qty: Number }],
+    total: { type: Number, required: true },
+    status: { type: String, enum: ["new", "accepted", "served", "rejected"], default: "new" },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model("Order", orderSchema);

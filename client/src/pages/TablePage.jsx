@@ -1,0 +1,186 @@
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { api, assetUrl } from "../api";
+
+const STATUS_TEXT = {
+  new: "Order sent. Waiting for the cafe to accept it...",
+  accepted: "Accepted! Your order is being prepared and will come to your table.",
+  served: "Served. Enjoy your meal!",
+  rejected: "Sorry, the cafe could not accept this order. Please ask the staff.",
+};
+
+export default function TablePage() {
+  const { slug, n } = useParams();
+  const table = parseInt(n, 10);
+  const storageKey = `fastnfc-order:${slug}:${table}`;
+
+  const [b, setB] = useState(null);
+  const [missing, setMissing] = useState(false);
+  const [cart, setCart] = useState({}); // dish id -> quantity
+  const [order, setOrder] = useState(null); // the order placed from this table
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // load the business, and any order this phone already placed from this table
+  useEffect(() => {
+    api
+      .getPublic(slug)
+      .then((data) => {
+        setB(data);
+        document.title = `${data.name} - Table ${table}`;
+      })
+      .catch(() => setMissing(true));
+    try {
+      const id = localStorage.getItem(storageKey);
+      if (id)
+        api
+          .getOrder(slug, id)
+          .then((o) => {
+            if (o.status === "served" || o.status === "rejected") localStorage.removeItem(storageKey);
+            else setOrder(o);
+          })
+          .catch(() => localStorage.removeItem(storageKey));
+    } catch {}
+  }, [slug, table]);
+
+  // while an order is open, ask the server for its status every 4 seconds
+  const orderId = order?._id;
+  const status = order?.status;
+  useEffect(() => {
+    if (!orderId || status === "served" || status === "rejected") return;
+    const timer = setInterval(() => {
+      api.getOrder(slug, orderId).then(setOrder).catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [orderId, status, slug]);
+
+  const change = (id, delta) =>
+    setCart((c) => {
+      const qty = Math.max(0, Math.min(20, (c[id] || 0) + delta));
+      const next = { ...c };
+      if (qty === 0) delete next[id];
+      else next[id] = qty;
+      return next;
+    });
+
+  async function placeOrder() {
+    setError("");
+    setBusy(true);
+    try {
+      const items = Object.entries(cart).map(([id, qty]) => ({ id, qty }));
+      const res = await api.placeOrder(slug, { table, items });
+      const full = await api.getOrder(slug, res.id);
+      try {
+        localStorage.setItem(storageKey, res.id);
+      } catch {}
+      setOrder(full);
+      setCart({});
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (missing) return <p className="center">We could not find this place.</p>;
+  if (!b) return <p className="center">Loading...</p>;
+  if (!b.tableOrdering || !(table >= 1 && table <= b.tableCount))
+    return <p className="center">Ordering is not available at this table.</p>;
+
+  // after ordering: show the order and how it is going
+  if (order) {
+    const finished = order.status === "served" || order.status === "rejected";
+    return (
+      <main className="shop table-page">
+        <div className="shop-body order-view">
+          <h1>Table {table}</h1>
+          <p className={`status status-${order.status}`}>{STATUS_TEXT[order.status]}</p>
+          <ul className="list">
+            {order.items.map((i, k) => (
+              <li key={k}>
+                <span>{i.qty} x {i.name}</span>
+                <span>₹{i.price * i.qty}</span>
+              </li>
+            ))}
+            <li className="total">
+              <span>Total</span>
+              <span>₹{order.total}</span>
+            </li>
+          </ul>
+          {finished && (
+            <button
+              className="btn"
+              onClick={() => {
+                setOrder(null);
+                try {
+                  localStorage.removeItem(storageKey);
+                } catch {}
+              }}
+            >
+              Order something else
+            </button>
+          )}
+          <footer>Powered by fastNFC</footer>
+        </div>
+      </main>
+    );
+  }
+
+  const dishes = (b.menu || []).filter((d) => d.available !== false);
+  const groups = dishes.reduce((acc, d) => {
+    const key = d.category || "Menu";
+    (acc[key] = acc[key] || []).push(d);
+    return acc;
+  }, {});
+  const count = Object.values(cart).reduce((sum, q) => sum + q, 0);
+  const total = dishes.reduce((sum, d) => sum + d.price * (cart[d._id] || 0), 0);
+
+  return (
+    <main className="shop table-page">
+      <div className="cover small" style={b.coverUrl ? { backgroundImage: `url(${assetUrl(b.coverUrl)})` } : undefined} />
+      <div className="shop-body">
+        {b.logoUrl && <img className="logo" src={assetUrl(b.logoUrl)} alt={`${b.name} logo`} />}
+        <h1>{b.name}</h1>
+        <p className="desc">
+          You are ordering from <strong>Table {table}</strong>. Pick your items and send the order.
+        </p>
+
+        {dishes.length === 0 && <p className="muted">The menu is not ready yet.</p>}
+        {Object.entries(groups).map(([category, list]) => (
+          <section key={category}>
+            <h2>{category}</h2>
+            <ul className="menu">
+              {list.map((d) => (
+                <li key={d._id}>
+                  <div>
+                    <strong>{d.name}</strong>
+                    <span className="muted">₹{d.price}</span>
+                  </div>
+                  <div className="qty">
+                    {cart[d._id] ? (
+                      <>
+                        <button onClick={() => change(d._id, -1)} aria-label={`Remove one ${d.name}`}>-</button>
+                        <span>{cart[d._id]}</span>
+                      </>
+                    ) : null}
+                    <button onClick={() => change(d._id, 1)} aria-label={`Add one ${d.name}`}>+</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <footer>Powered by fastNFC</footer>
+      </div>
+
+      {count > 0 && (
+        <div className="cartbar">
+          {error && <p className="error">{error}</p>}
+          <button className="btn" onClick={placeOrder} disabled={busy}>
+            {busy ? "Sending..." : `Place order · ${count} item${count > 1 ? "s" : ""} · ₹${total}`}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
