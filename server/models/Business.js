@@ -23,6 +23,7 @@ const businessSchema = new mongoose.Schema(
       {
         name: { type: String, required: true, trim: true },
         price: { type: Number, required: true, min: 0 },
+         section: { type: String, default: "", trim: true },
         category: { type: String, default: "" },
         available: { type: Boolean, default: true },
       },

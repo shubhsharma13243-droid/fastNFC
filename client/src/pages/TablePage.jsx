@@ -125,11 +125,13 @@ export default function TablePage() {
       </main>
     );
   }
-
-  const dishes = (b.menu || []).filter((d) => d.available !== false);
-  const groups = dishes.reduce((acc, d) => {
-    const key = d.category || "Menu";
-    (acc[key] = acc[key] || []).push(d);
+ const dishes = (b.menu || []).filter((d) => d.available !== false);
+    // two levels: section -> category -> dishes
+  const tree = dishes.reduce((acc, d) => {
+    const sec = (d.section || "").trim();
+    const cat = (d.category || "").trim() || "Menu";
+    acc[sec] = acc[sec] || {};
+    (acc[sec][cat] = acc[sec][cat] || []).push(d);
     return acc;
   }, {});
   const count = Object.values(cart).reduce((sum, q) => sum + q, 0);
@@ -146,29 +148,38 @@ export default function TablePage() {
         </p>
 
         {dishes.length === 0 && <p className="muted">The menu is not ready yet.</p>}
-        {Object.entries(groups).map(([category, list]) => (
-          <section key={category}>
-            <h2>{category}</h2>
-            <ul className="menu">
-              {list.map((d) => (
-                <li key={d._id}>
-                  <div>
-                    <strong>{d.name}</strong>
-                    <span className="muted">₹{d.price}</span>
-                  </div>
-                  <div className="qty">
-                    {cart[d._id] ? (
-                      <>
-                        <button onClick={() => change(d._id, -1)} aria-label={`Remove one ${d.name}`}>-</button>
-                        <span>{cart[d._id]}</span>
-                      </>
-                    ) : null}
-                    <button onClick={() => change(d._id, 1)} aria-label={`Add one ${d.name}`}>+</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+       
+                {Object.entries(tree).map(([section, cats]) => (
+          <div key={section || "_none"}>
+            {section && <h2 className="menu-section">{section}</h2>}
+            {Object.entries(cats).map(([category, list]) => {
+              const Heading = section ? "h3" : "h2";
+              return (
+                <section key={category}>
+                  <Heading>{category}</Heading>
+                  <ul className="menu">
+                    {list.map((d) => (
+                      <li key={d._id}>
+                        <div>
+                          <strong>{d.name}</strong>
+                          <span className="muted">₹{d.price}</span>
+                        </div>
+                        <div className="qty">
+                          {cart[d._id] ? (
+                            <>
+                              <button onClick={() => change(d._id, -1)} aria-label={`Remove one ${d.name}`}>-</button>
+                              <span>{cart[d._id]}</span>
+                            </>
+                          ) : null}
+                          <button onClick={() => change(d._id, 1)} aria-label={`Add one ${d.name}`}>+</button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
         ))}
         <footer>Powered by fastNFC</footer>
       </div>

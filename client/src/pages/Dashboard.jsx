@@ -185,6 +185,11 @@ const saved = await api.saveMine({
                       placeholder="Price"
                       onChange={(e) => setMenuItem(i, "price", e.target.value)}
                     />
+                       <input
+                      value={item.section || ""}
+                      placeholder="Menu type, e.g. Chinese (optional)"
+                      onChange={(e) => setMenuItem(i, "section", e.target.value)}
+                    />
                     <input
                       value={item.category || ""}
                       placeholder="Category, e.g. Starters"
@@ -209,7 +214,7 @@ const saved = await api.saveMine({
                 <button
                   className="btn ghost"
                   onClick={() =>
-                    setField("menu", [...(b.menu || []), { name: "", price: "", category: "", available: true }])
+                  setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", available: true }])
                   }
                 >
                   Add a dish

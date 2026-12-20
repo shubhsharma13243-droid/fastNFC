@@ -47,6 +47,7 @@ router.put(
           _id: i._id,
           name: i.name.trim(),
           price: Number(i.price),
+           section: (i.section || "").trim(),
           category: (i.category || "").trim(),
           available: i.available !== false,
         }));
