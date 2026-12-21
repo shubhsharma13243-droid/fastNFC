@@ -8,6 +8,7 @@ const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL || true }));
 app.use(express.json());
 
+
 // Uploaded logos and cover photos
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
