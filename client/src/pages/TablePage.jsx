@@ -14,6 +14,7 @@ export default function TablePage() {
   const table = parseInt(n, 10);
   const storageKey = `fastnfc-order:${slug}:${table}`;
    const [vegOnly, setVegOnly] = useState(false);
+   const [search, setSearch] = useState("");
   const [b, setB] = useState(null);
   const [missing, setMissing] = useState(false);
   const [cart, setCart] = useState({}); // dish id -> quantity
@@ -126,7 +127,12 @@ export default function TablePage() {
     );
   }
  const dishes = (b.menu || []).filter((d) => d.available !== false);
- const shown = vegOnly ? dishes.filter((d) => d.foodType === "veg") : dishes;
+const q = search.trim().toLowerCase();
+const shown = dishes.filter(
+  (d) =>
+    (!vegOnly || d.foodType === "veg") &&
+    (d.name.toLowerCase().includes(q) || (d.category || "").toLowerCase().includes(q))
+);
     // two levels: section -> category -> dishes
   const tree = shown.reduce((acc, d) => {
     const sec = (d.section || "").trim();
@@ -149,6 +155,14 @@ export default function TablePage() {
         </p>
 
         {dishes.length === 0 && <p className="muted">The menu is not ready yet.</p>}
+        <input
+  className="search"
+  type="search"
+  placeholder="Search dishes"
+  value={search}
+  onChange={(e) => setSearch(e.target.value)}
+/>
+{dishes.length > 0 && shown.length === 0 && <p className="muted">No dishes found.</p>}
         <label className="check">
   <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
   Veg only

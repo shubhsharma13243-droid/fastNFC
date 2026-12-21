@@ -148,3 +148,9 @@ input, textarea {
 .mark.veg { color: green; }
 .mark.egg { color: #d99a00; }
 .mark.nonveg { color: #c00; }
+.search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
