@@ -167,9 +167,15 @@ const shown = dishes.filter(
   <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
   Veg only
 </label>
-       
+       <div className="tabs">
+  {Object.keys(tree).filter(Boolean).map((name) => (
+    <button key={name} onClick={() => document.getElementById(name)?.scrollIntoView({ behavior: "smooth" })}>
+      {name}
+    </button>
+  ))}
+</div>
                 {Object.entries(tree).map(([section, cats]) => (
-          <div key={section || "_none"}>
+          <div key={section || "_none"} id={section || undefined}>
             {section && <h2 className="menu-section">{section}</h2>}
             {Object.entries(cats).map(([category, list]) => {
               const Heading = section ? "h3" : "h2";
