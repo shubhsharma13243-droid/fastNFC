@@ -195,17 +195,33 @@ const saved = await api.saveMine({
                       placeholder="Category, e.g. Starters"
                       onChange={(e) => setMenuItem(i, "category", e.target.value)}
                     />
+                    <select
+                     value={item.foodType || ""}
+                     onChange={(e) => setMenuItem(i, "foodType", e.target.value)}
+                    >
+                      <option value="">No mark</option>
+                      <option value="veg">Veg</option>
+                    <option value="egg">Egg</option>
+                    <option value="nonveg">Non-veg</option>
+                   </select>
                     <label className="check">
                       <input
                         type="checkbox"
                         checked={item.available !== false}
-                        onChange={(e) => setMenuItem(i, "available", e.target.checked)}
+                        onChange={(e) => setMenuItem(i, "available", e.target.checked)
+                          
+                        }
+                        
+                        
                       />
+                      
                       Available
                     </label>
                     <button
                       className="btn ghost"
-                      onClick={() => setField("menu", b.menu.filter((_, n) => n !== i))}
+                      onClick={() => setField("menu", b.menu.filter((_, n) => n !== i))
+                        
+                      }
                     >
                       Remove
                     </button>
@@ -214,7 +230,7 @@ const saved = await api.saveMine({
                 <button
                   className="btn ghost"
                   onClick={() =>
-                  setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", available: true }])
+                  setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", foodType: "", available: true }])
                   }
                 >
                   Add a dish

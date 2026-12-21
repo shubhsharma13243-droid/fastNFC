@@ -26,6 +26,7 @@ const businessSchema = new mongoose.Schema(
          section: { type: String, default: "", trim: true },
         category: { type: String, default: "" },
         available: { type: Boolean, default: true },
+       foodType: { type: String, enum: ["", "veg", "egg", "nonveg"], default: "" },
       },
     ],
     links: {

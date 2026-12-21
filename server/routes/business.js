@@ -49,6 +49,7 @@ router.put(
           price: Number(i.price),
            section: (i.section || "").trim(),
           category: (i.category || "").trim(),
+          foodType: i.foodType || "",
           available: i.available !== false,
         }));
 
