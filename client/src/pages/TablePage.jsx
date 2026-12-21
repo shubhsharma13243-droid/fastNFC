@@ -13,7 +13,7 @@ export default function TablePage() {
   const { slug, n } = useParams();
   const table = parseInt(n, 10);
   const storageKey = `fastnfc-order:${slug}:${table}`;
-
+   const [vegOnly, setVegOnly] = useState(false);
   const [b, setB] = useState(null);
   const [missing, setMissing] = useState(false);
   const [cart, setCart] = useState({}); // dish id -> quantity
@@ -126,8 +126,9 @@ export default function TablePage() {
     );
   }
  const dishes = (b.menu || []).filter((d) => d.available !== false);
+ const shown = vegOnly ? dishes.filter((d) => d.foodType === "veg") : dishes;
     // two levels: section -> category -> dishes
-  const tree = dishes.reduce((acc, d) => {
+  const tree = shown.reduce((acc, d) => {
     const sec = (d.section || "").trim();
     const cat = (d.category || "").trim() || "Menu";
     acc[sec] = acc[sec] || {};
@@ -148,6 +149,10 @@ export default function TablePage() {
         </p>
 
         {dishes.length === 0 && <p className="muted">The menu is not ready yet.</p>}
+        <label className="check">
+  <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
+  Veg only
+</label>
        
                 {Object.entries(tree).map(([section, cats]) => (
           <div key={section || "_none"}>
@@ -161,7 +166,11 @@ export default function TablePage() {
                     {list.map((d) => (
                       <li key={d._id}>
                         <div>
-                          <strong>{d.name}</strong>
+                         
+                         <strong>
+                    {d.foodType && <span className={`mark ${d.foodType}`} role="img" aria-label={d.foodType} />}
+                     {d.name}
+                          </strong>
                           <span className="muted">₹{d.price}</span>
                         </div>
                         <div className="qty">

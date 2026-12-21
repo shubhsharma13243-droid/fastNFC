@@ -129,3 +129,22 @@ input, textarea {
   margin: 16px 0 6px;
   font-size: 1rem;
 }
+.mark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid;
+  margin-right: 6px;
+}
+.mark::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.mark.veg { color: green; }
+.mark.egg { color: #d99a00; }
+.mark.nonveg { color: #c00; }
