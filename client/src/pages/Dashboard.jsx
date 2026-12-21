@@ -15,6 +15,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [b, setB] = useState(null);
   const [note, setNote] = useState("");
+  const [bulk, setBulk] = useState("");
 
   useEffect(() => {
     api.getMine().then(setB).catch(() => {
@@ -36,16 +37,24 @@ export default function Dashboard() {
   const setHour = (i, time) => setField("hours", b.hours.map((h, n) => (n === i ? { ...h, time } : h)));
   const setService = (i, key, value) =>
     setField("services", b.services.map((s, n) => (n === i ? { ...s, [key]: value } : s)));
-    const setMenuItem = (i, key, value) =>
+  const setMenuItem = (i, key, value) =>
     setField("menu", (b.menu || []).map((m, n) => (n === i ? { ...m, [key]: value } : m)));
-
+  function addBulk() {
+    const items = bulk.split("\n").map((line) => {
+      const [section, category, name, price, foodType] = line.split("|").map((x) => x.trim());
+      return { section, category, name, price, foodType: foodType || "", available: true };
+    }).filter((d) => d.name && d.price && !isNaN(d.price) && ["", "veg", "egg", "nonveg"].includes(d.foodType));
+    setField("menu", [...(b.menu || []), ...items]);
+    setBulk("");
+    flash(`${items.length} dishes added. Now click Save changes`);
+  }
   async function save() {
     try {
-     const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu } = b;
-const saved = await api.saveMine({
-  name, description, phone, hours, links, tableOrdering, tableCount, menu,
-  services: services.filter((s) => s.name?.trim()),
-});
+      const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu } = b;
+      const saved = await api.saveMine({
+        name, description, phone, hours, links, tableOrdering, tableCount, menu,
+        services: services.filter((s) => s.name?.trim()),
+      });
       setB(saved);
       flash("Changes saved");
     } catch (err) {
@@ -142,7 +151,7 @@ const saved = await api.saveMine({
             </button>
           </section>
 
-                  <section className="panel">
+          <section className="panel">
             <h2>Business hours</h2>
             {b.hours.map((h, i) => (
               <label className="hour" key={h.day}>{h.day}
@@ -166,7 +175,7 @@ const saved = await api.saveMine({
               order. Leave this off for gyms, shops and other businesses.
             </p>
           </section>
-                    {b.tableOrdering && (
+          {b.tableOrdering && (
             <>
               <section className="panel">
                 <h2>Restaurant menu (for table orders)</h2>
@@ -185,7 +194,7 @@ const saved = await api.saveMine({
                       placeholder="Price"
                       onChange={(e) => setMenuItem(i, "price", e.target.value)}
                     />
-                       <input
+                    <input
                       value={item.section || ""}
                       placeholder="Menu type, e.g. Chinese (optional)"
                       onChange={(e) => setMenuItem(i, "section", e.target.value)}
@@ -196,45 +205,48 @@ const saved = await api.saveMine({
                       onChange={(e) => setMenuItem(i, "category", e.target.value)}
                     />
                     <select
-                     value={item.foodType || ""}
-                     onChange={(e) => setMenuItem(i, "foodType", e.target.value)}
+                      value={item.foodType || ""}
+                      onChange={(e) => setMenuItem(i, "foodType", e.target.value)}
                     >
                       <option value="">No mark</option>
                       <option value="veg">Veg</option>
-                    <option value="egg">Egg</option>
-                    <option value="nonveg">Non-veg</option>
-                   </select>
+                      <option value="egg">Egg</option>
+                      <option value="nonveg">Non-veg</option>
+                    </select>
                     <label className="check">
                       <input
                         type="checkbox"
                         checked={item.available !== false}
                         onChange={(e) => setMenuItem(i, "available", e.target.checked)
-                          
+
                         }
-                        
-                        
+
+
                       />
-                      
+
                       Available
                     </label>
                     <button
                       className="btn ghost"
                       onClick={() => setField("menu", b.menu.filter((_, n) => n !== i))
-                        
+
                       }
                     >
                       Remove
                     </button>
                   </div>
                 ))}
-                <button
-                  className="btn ghost"
-                  onClick={() =>
-                  setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", foodType: "", available: true }])
-                  }
-                >
-                  Add a dish
-                </button>
+                <textarea rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)}
+  placeholder="Menu type | Category | Dish | Price | veg/egg/nonveg" />
+<button className="btn ghost" onClick={addBulk}>Add all</button>
+<button
+  className="btn ghost"
+  onClick={() =>
+    setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", foodType: "", available: true }])
+  }
+>
+  Add a dish
+</button>
                 <p className="muted small">Every dish needs a name and a price. Incomplete rows are dropped when you save.</p>
               </section>
 
