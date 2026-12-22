@@ -11,6 +11,10 @@ const businessSchema = new mongoose.Schema(
     phone: { type: String, default: "" },
     logoUrl: { type: String, default: "" },
     coverUrl: { type: String, default: "" },
+
+        open247: { type: Boolean, default: false },
+            qrUrl: { type: String, default: "" },
+    showQr: { type: Boolean, default: false },
     hours: {
       type: [{ _id: false, day: String, time: String }],
       default: () => DAYS.map((day) => ({ day, time: "9:00 AM - 6:00 PM" })),
@@ -34,6 +38,7 @@ const businessSchema = new mongoose.Schema(
       whatsapp: { type: String, default: "" },
       youtube: { type: String, default: "" },
       maps: { type: String, default: "" },
+            review: { type: String, default: "" },
       website: { type: String, default: "" },
     },
   },
