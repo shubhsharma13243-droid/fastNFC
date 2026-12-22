@@ -10,7 +10,16 @@ const LINK_FIELDS = [
   ["maps", "Google Maps location", "Paste the share link from Google Maps"],
   ["website", "Your own website (optional)", "https://yourshop.com"],
 ];
-
+function guessFoodType(name = "") {
+  const n = name.toLowerCase().replace(/non[\s-]?veg(etarian)?/g, "nonveg");
+  const meat = /\b(nonveg|chicken|mutton|lamb|fish|prawns?|jhinga|crab|murg|gosht|keema|pepperoni|bacon|ham|salami|sausage|tangdi)\b/.test(n);
+  const veg = /\b(veg|vegetable|vegetarian|soya)\b/.test(n);
+  if (meat && veg) return ""; // not clear, the owner decides
+  if (meat) return "nonveg";
+  if (/\b(eggs?|omelette|anda)\b/.test(n)) return "egg";
+  if (veg || /\b(paneer|aloo|potato|mushroom|corn|dal|gobi|broccoli|chaap)\b/.test(n)) return "veg";
+  return "";
+}
 export default function Dashboard() {
   const navigate = useNavigate();
   const [b, setB] = useState(null);
@@ -50,9 +59,9 @@ export default function Dashboard() {
   }
   async function save() {
     try {
-      const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu } = b;
+            const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu, menuNote } = b;
       const saved = await api.saveMine({
-        name, description, phone, hours, links, tableOrdering, tableCount, menu,
+        name, description, phone, hours, links, tableOrdering, tableCount, menu, menuNote,
         services: services.filter((s) => s.name?.trim()),
       });
       setB(saved);
@@ -237,17 +246,28 @@ export default function Dashboard() {
                   </div>
                 ))}
                 <textarea rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)}
-  placeholder="Menu type | Category | Dish | Price | veg/egg/nonveg" />
-<button className="btn ghost" onClick={addBulk}>Add all</button>
-<button
-  className="btn ghost"
-  onClick={() =>
-    setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", foodType: "", available: true }])
-  }
->
-  Add a dish
-</button>
+                  placeholder="Menu type | Category | Dish | Price | veg/egg/nonveg" />
+                <button className="btn ghost" onClick={addBulk}>Add all</button>
+                <button
+                  className="btn ghost"
+                  onClick={() =>
+                    setField("menu", [...(b.menu || []), { name: "", price: "", section: "", category: "", foodType: "", available: true }])
+                  }
+                >
+                  Add a dish
+                </button>
+                                <button className="btn ghost" onClick={() => {
+                  const menu = (b.menu || []).map((m) => ({ ...m, foodType: m.foodType || guessFoodType(m.name) }));
+                  setField("menu", menu);
+                  flash(`${menu.filter((m) => !m.foodType).length} dishes still have no mark. Check them, then save`);
+                }}>
+                  Fill marks
+                </button>
                 <p className="muted small">Every dish needs a name and a price. Incomplete rows are dropped when you save.</p>
+                                <label>Menu note (optional)
+                  <textarea rows={4} value={b.menuNote || ""} onChange={(e) => setField("menuNote", e.target.value)}
+                    placeholder="Allergy advisory, taxes, etc." />
+                </label>
               </section>
 
               <section className="panel">

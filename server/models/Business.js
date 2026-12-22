@@ -19,6 +19,7 @@ const businessSchema = new mongoose.Schema(
      // NEW: table ordering for cafes and restaurants (off by default)
     tableOrdering: { type: Boolean, default: false },
     tableCount: { type: Number, default: 0, min: 0, max: 100 },
+        menuNote: { type: String, default: "", trim: true },
     menu: [
       {
         name: { type: String, required: true, trim: true },
@@ -26,9 +27,11 @@ const businessSchema = new mongoose.Schema(
          section: { type: String, default: "", trim: true },
         category: { type: String, default: "" },
         available: { type: Boolean, default: true },
-       foodType: { type: String, enum: ["", "veg", "egg", "nonveg"], default: "" },
+         foodType: { type: String, enum: ["", "veg", "egg", "nonveg"], default: "" },
+               description: { type: String, default: "", trim: true },
       },
     ],
+    
     links: {
       instagram: { type: String, default: "" },
       facebook: { type: String, default: "" },

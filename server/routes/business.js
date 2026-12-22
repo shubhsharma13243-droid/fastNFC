@@ -24,7 +24,8 @@ router.get(
 );
 
 // Only these fields can be changed from the dashboard (slug and owner stay fixed)
-const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu"];
+const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu", "menuNote" ];
+
 
 router.put(
   "/me",
@@ -43,16 +44,17 @@ router.put(
     if (Array.isArray(update.menu))
       update.menu = update.menu
         .filter((i) => i.name?.trim() && String(i.price).trim() !== "" && Number(i.price) >= 0)
-        .map((i) => ({
+                .map((i) => ({
           _id: i._id,
           name: i.name.trim(),
           price: Number(i.price),
-           section: (i.section || "").trim(),
+          section: (i.section || "").trim(),
           category: (i.category || "").trim(),
           foodType: i.foodType || "",
+          description: (i.description || "").trim(),
           available: i.available !== false,
         }));
-
+    
     const business = await Business.findOneAndUpdate({ owner: req.userId }, update, {
       new: true,
       runValidators: true,
