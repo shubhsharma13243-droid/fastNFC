@@ -27,6 +27,7 @@ export default function PublicPage() {
     l.instagram && { label: "Instagram", href: withProtocol(l.instagram) },
     l.facebook && { label: "Facebook", href: withProtocol(l.facebook) },
     l.youtube && { label: "YouTube", href: withProtocol(l.youtube) },
+        l.review && { label: "Review us on Google", href: withProtocol(l.review) },
     l.maps && { label: "Get directions", href: withProtocol(l.maps) },
     l.website && { label: "Visit our website", href: withProtocol(l.website) },
   ].filter(Boolean);
@@ -49,7 +50,15 @@ export default function PublicPage() {
               {btn.label}
             </a>
           ))}
+          {b.showQr && b.qrUrl && (
+  <section style={{ textAlign: "center" }}>
+    <h2>Scan QR</h2>
+    <img src={assetUrl(b.qrUrl)} alt={`${b.name} QR code`}
+      style={{ width: "100%", maxWidth: 260, background: "#fff", padding: 12, borderRadius: 8 }} />
+  </section>
+)}
         </nav>
+
 
         {services.length > 0 && (
           <section>
@@ -62,16 +71,20 @@ export default function PublicPage() {
           </section>
         )}
 
-        <section>
-          <h2>Opening hours</h2>
-          <ul className="list">
-            {b.hours.map((h) => (
-              <li key={h.day} className={h.day === today ? "today" : ""}>
-                <span>{h.day}</span><span>{h.time}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+       <section>
+  <h2>Opening hours</h2>
+  {b.open247 ? (
+    <p>Open 24 hours, 7 days</p>
+  ) : (
+    <ul className="list">
+      {b.hours.map((h) => (
+        <li key={h.day} className={h.day === today ? "today" : ""}>
+          <span>{h.day}</span><span>{h.time}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+</section>
 
         <footer>Powered by fastNFC</footer>
       </div>

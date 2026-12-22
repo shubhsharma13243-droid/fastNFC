@@ -24,9 +24,7 @@ router.get(
 );
 
 // Only these fields can be changed from the dashboard (slug and owner stay fixed)
-const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu", "menuNote" ];
-
-
+const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu", "menuNote", "open247", "showQr"];
 router.put(
   "/me",
   wrap(async (req, res) => {
@@ -64,11 +62,12 @@ router.put(
 );
 router.post(
   "/me/images",
-  upload.fields([{ name: "logo", maxCount: 1 }, { name: "cover", maxCount: 1 }]),
+   upload.fields([{ name: "logo", maxCount: 1 }, { name: "cover", maxCount: 1 }, { name: "qr", maxCount: 1 }]),
   wrap(async (req, res) => {
     const update = {};
     if (req.files?.logo) update.logoUrl = await uploadToCloud(req.files.logo[0].buffer);
     if (req.files?.cover) update.coverUrl = await uploadToCloud(req.files.cover[0].buffer);
+        if (req.files?.qr) update.qrUrl = await uploadToCloud(req.files.qr[0].buffer);
     if (!Object.keys(update).length)
       return res.status(400).json({ message: "Upload a PNG, JPG or WebP image under 3 MB" });
     const business = await Business.findOneAndUpdate({ owner: req.userId }, update, { new: true });

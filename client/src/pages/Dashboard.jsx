@@ -8,6 +8,7 @@ const LINK_FIELDS = [
   ["whatsapp", "WhatsApp number", "919876543210 (with country code)"],
   ["youtube", "YouTube", "https://youtube.com/@yourshop"],
   ["maps", "Google Maps location", "Paste the share link from Google Maps"],
+    ["review", "Google review link", "Paste your Google review link"],
   ["website", "Your own website (optional)", "https://yourshop.com"],
 ];
 function guessFoodType(name = "") {
@@ -59,9 +60,9 @@ export default function Dashboard() {
   }
   async function save() {
     try {
-            const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu, menuNote } = b;
+      const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu, menuNote, open247, showQr } = b;
       const saved = await api.saveMine({
-        name, description, phone, hours, links, tableOrdering, tableCount, menu, menuNote,
+        name, description, phone, hours, links, tableOrdering, tableCount, menu, menuNote, open247, showQr,
         services: services.filter((s) => s.name?.trim()),
       });
       setB(saved);
@@ -78,7 +79,7 @@ export default function Dashboard() {
     try {
       const saved = await api.uploadImages(fd);
       // update only the images so unsaved text edits are not lost
-      setB((prev) => ({ ...prev, logoUrl: saved.logoUrl, coverUrl: saved.coverUrl }));
+           setB((prev) => ({ ...prev, logoUrl: saved.logoUrl, coverUrl: saved.coverUrl, qrUrl: saved.qrUrl }));
     } catch (err) {
       flash(err.message);
     }
@@ -162,13 +163,32 @@ export default function Dashboard() {
 
           <section className="panel">
             <h2>Business hours</h2>
-            {b.hours.map((h, i) => (
+            <label className="check">
+              <input type="checkbox" checked={!!b.open247}
+                onChange={(e) => setField("open247", e.target.checked)} />
+              Open 24 hours, 7 days
+            </label>
+            {!b.open247 && b.hours.map((h, i) => (
               <label className="hour" key={h.day}>{h.day}
                 <input value={h.time} onChange={(e) => setHour(i, e.target.value)} placeholder="9:00 AM - 6:00 PM, or Closed" />
               </label>
             ))}
           </section>
 
+          <section className="panel">
+            <h2>QR code</h2>
+            <label className="check">
+              <input type="checkbox" checked={!!b.showQr}
+                onChange={(e) => setField("showQr", e.target.checked)} />
+              Show my QR on my page
+            </label>
+            {b.showQr && (
+              <label className="upload">
+                {b.qrUrl ? <img src={assetUrl(b.qrUrl)} alt="QR" style={{ objectFit: "contain" }} /> : <span>Add QR image</span>}
+                <input type="file" accept="image/*" hidden onChange={(e) => upload("qr", e.target.files[0])} />
+              </label>
+            )}
+          </section>
           <section className="panel">
             <h2>Extra features</h2>
             <label className="check">
