@@ -168,3 +168,28 @@ input, textarea {
   background: white;
   cursor: pointer;
 }
+.table-page .cat-btn {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1rem;
+  margin-top: .5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.table-page .top { display: flex; align-items: center; gap: .8rem; padding: 1rem 0; }
+.table-page .top h1 { margin: 0; font-size: 1.5rem; }
+.table-page .top-logo { width: 56px; height: 56px; object-fit: cover; border-radius: 14px; }
+.table-page .tabs { display: flex; flex-wrap: wrap; gap: .5rem; overflow: visible; margin-bottom: .5rem; }
+.table-page section { margin-bottom: 0; }
+.food-row { display: flex; gap: .5rem; margin: .8rem 0; }
+.food-row button {
+  flex: 1; padding: .6rem 0; font: inherit; font-weight: 600; cursor: pointer;
+  background: #fff; color: var(--ink); border: 1.5px solid var(--line); border-radius: 999px;
+}
+.food-row button.on { background: var(--ink); color: #fff; border-color: var(--ink); }

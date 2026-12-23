@@ -13,8 +13,9 @@ export default function TablePage() {
   const { slug, n } = useParams();
   const table = parseInt(n, 10);
   const storageKey = `fastnfc-order:${slug}:${table}`;
-   const [vegOnly, setVegOnly] = useState(false);
+   const [food, setFood] = useState(""); // "" means all
    const [search, setSearch] = useState("");
+   const [open, setOpen] = useState({}); // which categories are open
   const [b, setB] = useState(null);
   const [missing, setMissing] = useState(false);
   const [cart, setCart] = useState({}); // dish id -> quantity
@@ -130,7 +131,7 @@ export default function TablePage() {
 const q = search.trim().toLowerCase();
 const shown = dishes.filter(
   (d) =>
-    (!vegOnly || d.foodType === "veg") &&
+   (!food || d.foodType === food) &&
     (d.name.toLowerCase().includes(q) || (d.category || "").toLowerCase().includes(q))
 );
     // two levels: section -> category -> dishes
@@ -146,13 +147,14 @@ const shown = dishes.filter(
 
   return (
     <main className="shop table-page">
-      <div className="cover small" style={b.coverUrl ? { backgroundImage: `url(${assetUrl(b.coverUrl)})` } : undefined} />
-      <div className="shop-body">
-        {b.logoUrl && <img className="logo" src={assetUrl(b.logoUrl)} alt={`${b.name} logo`} />}
-        <h1>{b.name}</h1>
-        <p className="desc">
-          You are ordering from <strong>Table {table}</strong>. Pick your items and send the order.
-        </p>
+     <div className="shop-body">
+  <div className="top">
+    {b.logoUrl && <img className="top-logo" src={assetUrl(b.logoUrl)} alt={`${b.name} logo`} />}
+    <div>
+      <h1>{b.name}</h1>
+      <span className="muted">Table {table}</span>
+    </div>
+  </div>
 
         {dishes.length === 0 && <p className="muted">The menu is not ready yet.</p>}
         <input
@@ -163,53 +165,70 @@ const shown = dishes.filter(
   onChange={(e) => setSearch(e.target.value)}
 />
 {dishes.length > 0 && shown.length === 0 && <p className="muted">No dishes found.</p>}
-        <label className="check">
-  <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
-  Veg only
-</label>
+       <div className="food-row">
+  {[["", "All"], ["veg", "Veg"], ["egg", "Egg"], ["nonveg", "Non-veg"]].map(([value, text]) => (
+    <button key={text} className={food === value ? "on" : ""} aria-pressed={food === value} onClick={() => setFood(value)}>
+      {value && <span className={`mark ${value}`} />}
+      {text}
+    </button>
+  ))}
+</div>
        <div className="tabs">
   {Object.keys(tree).filter(Boolean).map((name) => (
     <button key={name} onClick={() => document.getElementById(name)?.scrollIntoView({ behavior: "smooth" })}>
       {name}
     </button>
   ))}
-</div>
-                {Object.entries(tree).map(([section, cats]) => (
-          <div key={section || "_none"} id={section || undefined}>
-            {section && <h2 className="menu-section">{section}</h2>}
-            {Object.entries(cats).map(([category, list]) => {
-              const Heading = section ? "h3" : "h2";
-              return (
-                <section key={category}>
-                  <Heading>{category}</Heading>
-                  <ul className="menu">
-                    {list.map((d) => (
-                      <li key={d._id}>
-                        <div>
-                         
-                         <strong>
-                    {d.foodType && <span className={`mark ${d.foodType}`} role="img" aria-label={d.foodType} />}
-                     {d.name}
-                          </strong>
-                          <span className="muted">₹{d.price}</span>
-                        </div>
-                        <div className="qty">
-                          {cart[d._id] ? (
-                            <>
-                              <button onClick={() => change(d._id, -1)} aria-label={`Remove one ${d.name}`}>-</button>
-                              <span>{cart[d._id]}</span>
-                            </>
-                          ) : null}
-                          <button onClick={() => change(d._id, 1)} aria-label={`Add one ${d.name}`}>+</button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-        ))}
+</div>{Object.entries(tree).map(([section, cats]) => (
+  <div key={section || "_none"} id={section || undefined}>
+    {section && <h2 className="menu-section">{section}</h2>}
+    {Object.entries(cats).map(([category, list]) => {
+      const key = `${section}|${category}`;
+      const isOpen = q !== "" || open[key]; // searching opens everything
+      const picked = list.reduce((sum, d) => sum + (cart[d._id] || 0), 0);
+      return (
+        <section key={category}>
+          <button
+            className="cat-btn"
+            aria-expanded={Boolean(isOpen)}
+            onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
+          >
+            <span>{category} ({list.length})</span>
+            <span>{picked > 0 ? `${picked} added ` : ""}{isOpen ? "▲" : "▼"}</span>
+          </button>
+          {isOpen && (
+            <ul className="menu">
+              {list.map((d) => (
+                <li key={d._id}>
+                  <div>
+                    <strong>
+                      {d.foodType && <span className={`mark ${d.foodType}`} role="img" aria-label={d.foodType} />}
+                      {d.name}
+                    </strong>
+                    <span className="muted">₹{d.price}</span>
+                    {d.description && <span className="muted small">{d.description}</span>}
+                  </div>
+                  <div className="qty">
+                    {cart[d._id] ? (
+                      <>
+                        <button onClick={() => change(d._id, -1)} aria-label={`Remove one ${d.name}`}>-</button>
+                        <span>{cart[d._id]}</span>
+                      </>
+                    ) : null}
+                    <button onClick={() => change(d._id, 1)} aria-label={`Add one ${d.name}`}>+</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      );
+    })}
+  </div>
+))}
+        {b.menuNote && (
+  <p className="muted small" style={{ whiteSpace: "pre-line" }}>{b.menuNote}</p>
+)}
         <footer>Powered by fastNFC</footer>
       </div>
 

@@ -242,6 +242,11 @@ export default function Dashboard() {
                       <option value="egg">Egg</option>
                       <option value="nonveg">Non-veg</option>
                     </select>
+                                        <input
+                      value={item.description || ""}
+                      placeholder="Description (optional)"
+                      onChange={(e) => setMenuItem(i, "description", e.target.value)}
+                    />
                     <label className="check">
                       <input
                         type="checkbox"

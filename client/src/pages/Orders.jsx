@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, setToken } from "../api";
+import { printBill } from "../printBill";
 
 // two short tones, made in the browser (no sound file needed)
 function playBeep(ctx) {
@@ -39,7 +40,14 @@ function OrderCard({ o, actions }) {
       </ul>
       <footer>
         <strong>₹{o.total}</strong>
-        <div className="row">{actions}</div>
+      <div className="row">
+  {o.status !== "rejected" && (
+    <button className="btn ghost" onClick={() => printBill(o).catch(() => alert("Could not print. Try again."))}>
+      Print bill
+    </button>
+  )}
+  {actions}
+</div>
       </footer>
     </article>
   );

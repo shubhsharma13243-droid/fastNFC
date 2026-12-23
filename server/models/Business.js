@@ -30,9 +30,10 @@ const businessSchema = new mongoose.Schema(
         price: { type: Number, required: true, min: 0 },
          section: { type: String, default: "", trim: true },
         category: { type: String, default: "" },
+                description: { type: String, default: "", trim: true },
         available: { type: Boolean, default: true },
          foodType: { type: String, enum: ["", "veg", "egg", "nonveg"], default: "" },
-               description: { type: String, default: "", trim: true },
+             
       },
     ],
     
