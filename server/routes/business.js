@@ -110,4 +110,36 @@ router.patch(
     res.json(order);
   })
 );
+// any device asks for a bill to be printed
+router.post(
+  "/me/orders/:id/print",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business || !/^[a-f0-9]{24}$/i.test(req.params.id))
+      return res.status(404).json({ message: "Order not found" });
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, business: business._id },
+      { printRequested: true },
+      { new: true }
+    );
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    res.json(order);
+  })
+);
+
+// the print station takes the job, so one request prints only once
+router.post(
+  "/me/orders/:id/print-claim",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business || !/^[a-f0-9]{24}$/i.test(req.params.id))
+      return res.status(404).json({ message: "Order not found" });
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, business: business._id, printRequested: true },
+      { printRequested: false },
+      { new: true }
+    );
+    res.json({ claimed: Boolean(order) });
+  })
+);
 module.exports = router;

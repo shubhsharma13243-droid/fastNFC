@@ -7,6 +7,7 @@ const orderSchema = new mongoose.Schema(
     items: [{ _id: false, name: String, price: Number, qty: Number }],
     total: { type: Number, required: true },
     status: { type: String, enum: ["new", "accepted", "served", "rejected"], default: "new" },
+    printRequested: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
