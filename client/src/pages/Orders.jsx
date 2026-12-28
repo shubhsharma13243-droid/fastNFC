@@ -25,7 +25,19 @@ const ago = (iso) => {
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1 ? "just now" : `${m} min ago`;
 };
-
+// the station prints here; other devices ask the station to print
+async function handlePrint(o) {
+  try {
+    if (localStorage.getItem("printStation") === "yes") {
+      await printBill(o);
+    } else {
+      await api.requestPrint(o._id);
+      alert("Bill sent to the print station.");
+    }
+  } catch {
+    alert("Could not print. Try again.");
+  }
+}
 function OrderCard({ o, actions }) {
   return (
     <article className={`order-card ${o.status}`}>
@@ -42,7 +54,7 @@ function OrderCard({ o, actions }) {
         <strong>₹{o.total}</strong>
       <div className="row">
   {o.status !== "rejected" && (
-    <button className="btn ghost" onClick={() => printBill(o).catch(() => alert("Could not print. Try again."))}>
+      <button className="btn ghost" onClick={() => handlePrint(o)}>
       Print bill
     </button>
   )}
@@ -59,6 +71,13 @@ export default function Orders() {
   const [error, setError] = useState("");
   const [soundOn, setSoundOn] = useState(false);
   const audioRef = useRef(null);
+    const [station, setStation] = useState(localStorage.getItem("printStation") === "yes");
+  const printingRef = useRef(false);
+
+  function toggleStation(on) {
+    localStorage.setItem("printStation", on ? "yes" : "no");
+    setStation(on);
+  }
 
   // ask the server for orders now, and again every 5 seconds
   useEffect(() => {
@@ -85,7 +104,25 @@ export default function Orders() {
       clearInterval(timer);
     };
   }, []);
+    // only the print station prints the bills that other devices asked for
+  useEffect(() => {
+    if (!station || printingRef.current) return;
+    const waiting = orders.filter((o) => o.printRequested);
+    if (!waiting.length) return;
 
+    printingRef.current = true;
+    (async () => {
+      for (const o of waiting) {
+        try {
+          const { claimed } = await api.claimPrint(o._id);
+          if (claimed) await printBill(o);
+        } catch {
+          await api.requestPrint(o._id).catch(() => {}); // put it back to try again
+        }
+      }
+      printingRef.current = false;
+    })();
+  }, [orders, station]);
   const fresh = orders.filter((o) => o.status === "new").reverse(); // oldest first
   const cooking = orders.filter((o) => o.status === "accepted").reverse();
   const done = orders.filter((o) => o.status === "served" || o.status === "rejected");
@@ -136,6 +173,10 @@ export default function Orders() {
 
       {!soundOn && <p className="muted small">Press "Turn on sound alerts" once, so you hear every new order.</p>}
       {error && <p className="error">{error}</p>}
+            <label className="small">
+        <input type="checkbox" checked={station} onChange={(e) => toggleStation(e.target.checked)} />{" "}
+        This device is the print station
+      </label>
 
       <div className="orders-grid">
         <section>
