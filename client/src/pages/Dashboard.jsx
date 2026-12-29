@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { api, setToken, assetUrl } from "../api";
+import BillSettings from "./BillSettings";
 const LINK_FIELDS = [
   ["instagram", "Instagram", "https://instagram.com/yourshop"],
   ["facebook", "Facebook", "https://facebook.com/yourshop"],
@@ -26,6 +27,7 @@ export default function Dashboard() {
   const [b, setB] = useState(null);
   const [note, setNote] = useState("");
   const [bulk, setBulk] = useState("");
+  const [showBill, setShowBill] = useState(false);
 
   useEffect(() => {
     api.getMine().then(setB).catch(() => {
@@ -60,9 +62,9 @@ export default function Dashboard() {
   }
   async function save() {
     try {
-      const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu, menuNote, open247, showQr } = b;
+      const { name, description, phone, hours, services, links, tableOrdering, tableCount, menu, menuNote, open247, showQr, billSettings } = b;
       const saved = await api.saveMine({
-        name, description, phone, hours, links, tableOrdering, tableCount, menu, menuNote, open247, showQr,
+        name, description, phone, hours, links, tableOrdering, tableCount, menu, menuNote, open247, showQr, billSettings,
         services: services.filter((s) => s.name?.trim()),
       });
       setB(saved);
@@ -97,14 +99,25 @@ export default function Dashboard() {
 
   return (
     <div className="dash">
-      <header className="dash-top">
+           <header className="dash-top">
         <strong className="brand">fastNFC</strong>
         <div className="row">
           {b.tableOrdering && <Link className="btn" to="/orders">Orders</Link>}
+          {b.tableOrdering && (
+            <button className="btn ghost" onClick={() => setShowBill(!showBill)}>
+              {showBill ? "Close bill settings" : "Bill settings"}
+            </button>
+          )}
           <Link className="btn ghost" to={`/b/${b.slug}`} target="_blank">View my page</Link>
           <button className="btn ghost" onClick={logout}>Log out</button>
         </div>
       </header>
+
+      {showBill && (
+        <div style={{ marginBottom: "1.2rem" }}>
+          <BillSettings value={b.billSettings} onChange={(v) => setField("billSettings", v)} />
+        </div>
+      )}
 
       <div className="dash-grid">
         <div className="stack">
@@ -205,7 +218,10 @@ export default function Dashboard() {
             </p>
           </section>
           {b.tableOrdering && (
+            
             <>
+            
+            
               <section className="panel">
                 <h2>Restaurant menu (for table orders)</h2>
                 {(b.menu || []).map((item, i) => (

@@ -28,6 +28,7 @@ export const api = {
 getOrder: (slug, id) => request(`/public/${slug}/orders/${id}`),
   getOrders: () => request("/business/me/orders"),
   setOrderStatus: (id, status) => request(`/business/me/orders/${id}`, json("PATCH", { status })),
+  editOrder: (id, body) => request(`/business/me/orders/${id}/items`, json("PATCH", body)),
   requestPrint: (id) => request(`/business/me/orders/${id}/print`, { method: "POST" }),
   claimPrint: (id) => request(`/business/me/orders/${id}/print-claim`, { method: "POST" }),
 };

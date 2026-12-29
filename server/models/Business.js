@@ -24,6 +24,25 @@ const businessSchema = new mongoose.Schema(
     tableOrdering: { type: Boolean, default: false },
     tableCount: { type: Number, default: 0, min: 0, max: 100 },
         menuNote: { type: String, default: "", trim: true },
+            // details printed on the bill, different for every shop
+    billSettings: {
+      tagline: { type: String, default: "", trim: true },
+      address: { type: String, default: "", trim: true },
+      gstNumber: { type: String, default: "", trim: true },
+      fssaiNumber: { type: String, default: "", trim: true },
+      extraLines: [{ _id: false, label: String, value: String }], // licence no. etc.
+      gstPercent: { type: Number, default: 0, min: 0, max: 50 }, // bill shows half CGST, half SGST
+      charges: [
+        {
+          _id: false,
+          name: String,
+          kind: { type: String, enum: ["percent", "amount"], default: "percent" },
+          value: { type: Number, default: 0, min: 0 },
+        },
+      ],
+      upiId: { type: String, default: "", trim: true }, // for "Scan to pay" QR
+      footer: { type: String, default: "" }, // offers, thank you message
+    },
     menu: [
       {
         name: { type: String, required: true, trim: true },

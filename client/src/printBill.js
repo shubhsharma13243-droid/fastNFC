@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QRCodeSVG } from "qrcode.react";
 import { api } from "./api";
 
 export const METHODS = [
@@ -72,31 +75,89 @@ async function sendSerial(data) {
   }
 }
 
+const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
+
+// all the bill maths in one place, so every print method shows the same numbers
+function calculate(s, o) {
+  const round = (n) => Math.round(n * 100) / 100;
+  const subtotal = o.items.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const charges = (s.charges || []).map((c) => ({
+    name: c.name || "Charge",
+    amount: round(c.kind === "amount" ? c.value || 0 : (subtotal * (c.value || 0)) / 100),
+  }));
+  const discount = o.discount || 0;
+  const taxable = Math.max(0, subtotal + charges.reduce((sum, c) => sum + c.amount, 0) - discount);
+  const gst = s.gstPercent || 0;
+  const half = round((taxable * gst) / 200);
+  const total = Math.round(taxable + half * 2);
+
+  const sums = [["Sub Total", money(subtotal)], ...charges.map((c) => [c.name, money(c.amount)])];
+  if (discount) sums.push(["Discount", "-" + money(discount)]);
+  if (gst) sums.push([`CGST ${gst / 2}%`, money(half)], [`SGST ${gst / 2}%`, money(half)]);
+  return { sums, total };
+}
+
+// the lines above and below the item list
+function billParts(shop, o) {
+  const s = shop.billSettings || {};
+  const head = [
+    s.tagline,
+    s.address,
+    s.gstNumber && `GST No: ${s.gstNumber}`,
+    s.fssaiNumber && `FSSAI No: ${s.fssaiNumber}`,
+    ...(s.extraLines || []).filter((x) => x.value).map((x) => `${x.label}: ${x.value}`),
+    shop.phone && `Phone: ${shop.phone}`,
+  ].filter(Boolean);
+  const info = [
+    `Bill No: ${o._id.slice(-6).toUpperCase()}`,
+    `Date: ${new Date(o.createdAt).toLocaleString("en-IN")}`,
+    `Bill To: Table ${o.table}`,
+  ];
+  const count = `Total Items: ${o.items.length}   Qty: ${o.items.reduce((n, i) => n + i.qty, 0)}`;
+  return { s, head, info, count, ...calculate(s, o) };
+}
+
 // plain text bill, 32 characters wide (58mm paper)
 function billText(shop, o) {
   const W = 32;
-  const center = (t) => " ".repeat(Math.max(0, Math.floor((W - t.length) / 2))) + t;
-  const row = (left, right) => {
-    const room = W - right.length - 1;
-    const lines = [];
-    while (left.length > room) {
-      lines.push(left.slice(0, room));
-      left = left.slice(room);
+  // break long text into lines of 32 characters, between words
+  const wrap = (text, width = W) => {
+    const lines = [""];
+    for (const word of String(text).split(" ")) {
+      const last = lines[lines.length - 1];
+      if (!last) lines[lines.length - 1] = word;
+      else if (last.length + word.length < width) lines[lines.length - 1] += " " + word;
+      else lines.push(word);
     }
-    lines.push(left.padEnd(room) + " " + right);
-    return lines.join("\n");
+    return lines.flatMap((l) => l.match(new RegExp(`.{1,${width}}`, "g")) || [""]);
   };
+  const center = (t) => wrap(t).map((l) => " ".repeat(Math.floor((W - l.length) / 2)) + l);
+  const pair = (left, right) => left.padEnd(W - right.length - 1) + " " + right;
+  const cols = (name, qty, rate, amount) =>
+    name.padEnd(14) + String(qty).padStart(3) + String(rate).padStart(7) + String(amount).padStart(8);
   const line = "-".repeat(W);
+  const p = billParts(shop, o);
+
   return [
-    center(shop.name),
-    center(`Table ${o.table}`),
-    center(new Date(o.createdAt).toLocaleString("en-IN")),
+    ...center(shop.name),
+    ...p.head.flatMap(center),
     line,
-    ...o.items.map((i) => row(`${i.qty} x ${i.name}`, `Rs ${i.price * i.qty}`)),
+    ...p.info,
     line,
-    row("TOTAL", `Rs ${o.total}`),
-    "",
-    center("Thank you!"),
+    cols("Item", "Qty", "Rate", "Total"),
+    line,
+    ...o.items.flatMap((i) => {
+      const [first, ...rest] = wrap(i.name, 14);
+      return [cols(first, i.qty, i.price, money(i.price * i.qty)), ...rest];
+    }),
+    line,
+    p.count,
+    line,
+    ...p.sums.map(([a, b]) => pair(a.slice(0, 20), b)),
+    line,
+    pair("TOTAL", `Rs ${p.total}`),
+    line,
+    ...String(p.s.footer || "Thank you!").split("\n").flatMap(center),
     "\n\n\n",
   ].join("\n");
 }
@@ -106,25 +167,41 @@ const printerBytes = (text) => new TextEncoder().encode("\x1B@" + text);
 const safe = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 function printPopup(shop, o) {
+  const p = billParts(shop, o);
   const rows = o.items
-    .map((i) => `<tr><td>${i.qty} x ${safe(i.name)}</td><td class="r">₹${i.price * i.qty}</td></tr>`)
+    .map((i) => `<tr><td>${safe(i.name)}</td><td>${i.qty}</td><td>${i.price}</td><td>${money(i.price * i.qty)}</td></tr>`)
     .join("");
+  const sums = p.sums.map(([a, b]) => `<div class="pair"><span>${safe(a)}</span><span>${b}</span></div>`).join("");
+
+  // "Scan to pay" QR with the bill amount, only if the shop saved a UPI ID
+  let qr = "";
+  if (p.s.upiId) {
+    const link = `upi://pay?pa=${encodeURIComponent(p.s.upiId)}&pn=${encodeURIComponent(shop.name)}&am=${p.total}&cu=INR`;
+    qr = `<div class="c">${renderToStaticMarkup(createElement(QRCodeSVG, { value: link, size: 120 }))}<br>Scan to pay Rs ${p.total}</div>`;
+  }
 
   const frame = document.createElement("iframe");
   frame.style.cssText = "position:fixed;width:0;height:0;border:0";
   frame.srcdoc = `<style>
       @page { margin: 0; }
-      body { width: 48mm; margin: 0 auto; font: 12px monospace; color: #000; }
-      h3, p { text-align: center; margin: 4px 0; }
+      body { width: 48mm; margin: 0 auto; font: 10px monospace; color: #000; }
+      h3 { font-size: 18px; margin: 4px 0; }
+      .c { text-align: center; }
+      hr { border: 0; border-top: 1px dashed #000; }
       table { width: 100%; border-collapse: collapse; }
-      td { padding: 2px 0; vertical-align: top; }
-      .r { text-align: right; white-space: nowrap; }
-      .total td { border-top: 1px dashed #000; font-weight: bold; }
+      td { padding: 2px 0 2px 3px; vertical-align: top; text-align: right; }
+      td:first-child { padding-left: 0; text-align: left; }
+      .pair { display: flex; justify-content: space-between; }
+      .total { font-size: 16px; font-weight: bold; }
+      .footer { white-space: pre-line; }
     </style>
-    <h3>${safe(shop.name)}</h3>
-    <p>Table ${o.table}<br>${new Date(o.createdAt).toLocaleString("en-IN")}</p>
-    <table>${rows}<tr class="total"><td>Total</td><td class="r">₹${o.total}</td></tr></table>
-    <p>Thank you!</p>`;
+    <div class="c"><h3>${safe(shop.name)}</h3>${p.head.map(safe).join("<br>")}</div>
+    <hr>${p.info.map(safe).join("<br>")}<hr>
+    <table><tr><td>Item</td><td>Qty</td><td>Rate</td><td>Total</td></tr>${rows}</table>
+    <hr>${p.count}<hr>${sums}<hr>
+    <div class="pair total"><span>Total</span><span>₹${p.total}</span></div><hr>
+    <div class="c footer">${safe(p.s.footer || "Thank you!")}</div>
+    ${qr}`;
   frame.onload = () => {
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);

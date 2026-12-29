@@ -24,7 +24,7 @@ router.get(
 );
 
 // Only these fields can be changed from the dashboard (slug and owner stay fixed)
-const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu", "menuNote", "open247", "showQr"];
+const EDITABLE = ["name", "description", "phone", "hours", "services", "links", "tableOrdering", "tableCount", "menu", "menuNote", "open247", "showQr", "billSettings"];
 router.put(
   "/me",
   wrap(async (req, res) => {
@@ -140,6 +140,37 @@ router.post(
       { new: true }
     );
     res.json({ claimed: Boolean(order) });
+  })
+);
+// the owner changes the items or discount before printing
+router.patch(
+  "/me/orders/:id/items",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business || !/^[a-f0-9]{24}$/i.test(req.params.id))
+      return res.status(404).json({ message: "Order not found" });
+
+    // keep only complete rows
+    const items = (Array.isArray(req.body.items) ? req.body.items : [])
+      .map((i) => ({
+        name: String(i?.name || "").trim(),
+        price: Number(i?.price),
+        qty: Math.floor(Number(i?.qty)),
+      }))
+      .filter((i) => i.name && i.price >= 0 && i.qty > 0);
+    if (!items.length) return res.status(400).json({ message: "The bill needs at least one item" });
+
+    // the server does the adding, not the browser
+    const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const discount = Math.min(total, Math.max(0, Number(req.body.discount) || 0));
+
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, business: business._id },
+      { items, total, discount },
+      { new: true, runValidators: true }
+    );
+    if (!order) return res.status(404).json({ message: "Order not found" });
+    res.json(order);
   })
 );
 module.exports = router;

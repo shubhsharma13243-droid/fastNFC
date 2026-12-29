@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, setToken } from "../api";
 import { printBill, connectPrinter, getMethod, saveMethod, METHODS } from "../printBill";
+import EditBill from "./EditBill";
 
 // two short tones, made in the browser (no sound file needed)
 function playBeep(ctx) {
@@ -35,7 +36,7 @@ async function handlePrint(o) {
   }
 }
 
-function OrderCard({ o, actions }) {
+function OrderCard({ o, actions, onEdit }) {
   return (
     <article className={`order-card ${o.status}`}>
       <header>
@@ -48,12 +49,15 @@ function OrderCard({ o, actions }) {
         ))}
       </ul>
       <footer>
-        <strong>₹{o.total}</strong>
+        <strong>₹{o.total - (o.discount || 0)}</strong>
       <div className="row">
   {o.status !== "rejected" && (
     <button className="btn ghost" onClick={() => handlePrint(o)}>
       Print bill
     </button>
+  )}
+  {o.status !== "rejected" && (
+    <button className="btn ghost" onClick={() => onEdit(o)}>Edit bill</button>
   )}
   {actions}
 </div>
@@ -72,6 +76,7 @@ export default function Orders() {
   const [station, setStation] = useState(localStorage.getItem("printStation") === "yes");
   const [printMsg, setPrintMsg] = useState("");
   const printingRef = useRef(false);
+  const [editing, setEditing] = useState(null); // the order being edited
 
   function changeMethod(id) {
     saveMethod(id);
@@ -213,12 +218,22 @@ export default function Orders() {
       </div>
       {printMsg && <p className="muted small">{printMsg}</p>}
 
+      {editing && (
+        <EditBill
+          key={editing._id}
+          order={editing}
+          onSaved={(u) => setOrders((prev) => prev.map((o) => (o._id === u._id ? u : o)))}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
       <div className="orders-grid">
         <section>
           <h2>New orders ({fresh.length})</h2>
           {fresh.length === 0 && <p className="muted">No new orders.</p>}
           {fresh.map((o) => (
             <OrderCard
+              onEdit={setEditing}
               key={o._id}
               o={o}
               actions={
@@ -236,6 +251,7 @@ export default function Orders() {
           {cooking.length === 0 && <p className="muted">Nothing in the kitchen.</p>}
           {cooking.map((o) => (
             <OrderCard
+              onEdit={setEditing}
               key={o._id}
               o={o}
               actions={<button className="btn" onClick={() => setStatus(o._id, "served")}>Mark served</button>}
@@ -248,7 +264,7 @@ export default function Orders() {
       {done.length === 0 && <p className="muted">Nothing yet.</p>}
       <div className="orders-grid">
         {done.map((o) => (
-          <OrderCard key={o._id} o={o} actions={<span className="muted small">{o.status === "served" ? "Served" : "Rejected"}</span>} />
+          <OrderCard key={o._id} onEdit={setEditing} o={o} actions={<span className="muted small">{o.status === "served" ? "Served" : "Rejected"}</span>} />
         ))}
       </div>
     </div>
