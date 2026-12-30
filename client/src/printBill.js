@@ -78,7 +78,8 @@ async function sendSerial(data) {
 const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
 
 // all the bill maths in one place, so every print method shows the same numbers
-function calculate(s, o) {
+ 
+export function calculate(s, o) {
   const round = (n) => Math.round(n * 100) / 100;
   const subtotal = o.items.reduce((sum, i) => sum + i.price * i.qty, 0);
   const charges = (s.charges || []).map((c) => ({

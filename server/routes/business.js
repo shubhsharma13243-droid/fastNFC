@@ -195,5 +195,22 @@ router.delete(
     res.json({ done: true });
   })
 );
+// all orders of one day, for the day total and PDF
+router.get(
+  "/me/day",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business) return res.status(404).json({ message: "Business not found" });
 
+    const from = new Date(req.query.from);
+    const to = new Date(req.query.to);
+    if (isNaN(from) || isNaN(to)) return res.status(400).json({ message: "Bad date" });
+
+    const orders = await Order.find({
+      business: business._id,
+      createdAt: { $gte: from, $lt: to },
+    }).sort({ createdAt: 1 });
+    res.json(orders);
+  })
+);
 module.exports = router;

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, setToken } from "../api";
 import { printBill, connectPrinter, getMethod, saveMethod, METHODS } from "../printBill";
 import EditBill from "./EditBill";
+import DayReport from "./DayReport";
 
 // two short tones, made in the browser (no sound file needed)
 function playBeep(ctx) {
@@ -327,7 +328,7 @@ export default function Orders() {
           ))}
         </section>
       </div>
-
+                <DayReport />
       <h2>Finished (last 24 hours)</h2>
       {done.length === 0 && <p className="muted">Nothing yet.</p>}
       <div className="orders-grid">
