@@ -82,7 +82,10 @@ router.get(
     const business = await Business.findOne({ owner: req.userId }).select("_id");
     if (!business) return res.status(404).json({ message: "Business not found" });
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const orders = await Order.find({ business: business._id, createdAt: { $gte: since } })
+        const orders = await Order.find({
+      business: business._id,
+      $or: [{ createdAt: { $gte: since } }, { status: { $in: ["new", "accepted"] } }],
+    })
       .sort({ createdAt: -1 })
       .limit(100);
     res.json(orders);
