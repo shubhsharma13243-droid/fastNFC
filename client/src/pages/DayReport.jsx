@@ -70,7 +70,7 @@ export default function DayReport() {
     <section>
       <h2>Day total</h2>
       <div className="row">
-        <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
+      <input style={{ width: "auto" }} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
         <button className="btn ghost" onClick={load} disabled={busy}>{busy ? "Loading..." : "Show total"}</button>
         {report && report.rows.length > 0 && <button className="btn" onClick={makePdf}>Download PDF</button>}
       </div>

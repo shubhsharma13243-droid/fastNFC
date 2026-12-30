@@ -97,6 +97,8 @@ export default function Orders() {
   const [printMsg, setPrintMsg] = useState("");
   const printingRef = useRef(false);
   const [editing, setEditing] = useState(null); // the order being edited
+  const [showPrinter, setShowPrinter] = useState(false);
+  const [showDone, setShowDone] = useState(false);
 
   function changeMethod(id) {
     saveMethod(id);
@@ -235,7 +237,12 @@ export default function Orders() {
   }
 
   return (
-    <div className="dash">
+    <div className="dash orders-page">
+      <style>{`
+        .orders-page .order-card header strong { font-size: 1.7rem; }
+        .orders-page .order-card li { font-size: 1.1rem; }
+        .orders-page .order-card .btn { font-size: 1.05rem; padding: .8rem 1.1rem; }
+      `}</style>
       <header className="dash-top">
         <strong className="brand">Orders</strong>
         <div className="row">
@@ -244,6 +251,7 @@ export default function Orders() {
           ) : (
             <button className="btn" onClick={enableSound}>Turn on sound alerts</button>
           )}
+          <button className="btn ghost" onClick={() => setShowPrinter(!showPrinter)}>⚙ Printer</button>
           <Link className="btn ghost" to="/dashboard">Back to dashboard</Link>
         </div>
       </header>
@@ -251,25 +259,27 @@ export default function Orders() {
       {!soundOn && <p className="muted small">Press "Turn on sound alerts" once, so you hear every new order.</p>}
       {error && <p className="error">{error}</p>}
 
-      <div className="row small">
-        <label>
-          Print using{" "}
-          <select value={method} onChange={(e) => changeMethod(e.target.value)}>
-            {METHODS.map((m) => (
-              <option key={m.id} value={m.id}>{m.label}</option>
-            ))}
-          </select>
-        </label>
-        {(method === "bluetooth" || method === "serial") && (
-          <button className="btn ghost" onClick={connect}>Connect printer</button>
-        )}
-        {method !== "station" && method !== "share" && (
+      {showPrinter && (
+        <div className="row small">
           <label>
-            <input type="checkbox" checked={station} onChange={(e) => toggleStation(e.target.checked)} />{" "}
-            This device is the print station
+            Print using{" "}
+            <select value={method} onChange={(e) => changeMethod(e.target.value)}>
+              {METHODS.map((m) => (
+                <option key={m.id} value={m.id}>{m.label}</option>
+              ))}
+            </select>
           </label>
-        )}
-      </div>
+          {(method === "bluetooth" || method === "serial") && (
+            <button className="btn ghost" onClick={connect}>Connect printer</button>
+          )}
+          {method !== "station" && method !== "share" && (
+            <label>
+              <input type="checkbox" checked={station} onChange={(e) => toggleStation(e.target.checked)} />{" "}
+              This device is the print station
+            </label>
+          )}
+        </div>
+      )}
       {printMsg && <p className="muted small">{printMsg}</p>}
 
       {editing && (
@@ -328,11 +338,16 @@ export default function Orders() {
           ))}
         </section>
       </div>
-                <DayReport />
-      <h2>Finished (last 24 hours)</h2>
-      {done.length === 0 && <p className="muted">Nothing yet.</p>}
+
+      <DayReport />
+
+      <button className="btn ghost" onClick={() => setShowDone(!showDone)}>
+        {showDone ? "Hide finished" : `Show finished (${done.length})`}
+      </button>
+      {showDone && <h2>Finished (last 24 hours)</h2>}
+      {showDone && done.length === 0 && <p className="muted">Nothing yet.</p>}
       <div className="orders-grid">
-        {done.map((o) => (
+        {showDone && done.map((o) => (
           <OrderCard key={o._id} onEdit={setEditing} o={o} actions={<span className="muted small">{o.status === "served" ? "Served" : "Rejected"}</span>} />
         ))}
       </div>
