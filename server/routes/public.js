@@ -2,6 +2,7 @@ const router = require("express").Router();
 const wrap = require("../middleware/wrap");
 const Business = require("../models/Business");
 const Order = require("../models/Order");
+const WaiterCall = require("../models/WaiterCall");
 
 // No login needed: this is what a customer sees after tapping the NFC tag
 router.get(
@@ -67,6 +68,35 @@ router.get(
     );
     if (!order) return res.status(404).json({ message: "Order not found" });
     res.json(order);
+  })
+);
+
+// finds the business and checks the table number
+async function findTable(slug, value) {
+  const business = await Business.findOne({ slug }).select("tableOrdering tableCount");
+  const table = parseInt(value, 10);
+  if (!business || !business.tableOrdering || !(table >= 1 && table <= business.tableCount)) return null;
+  return { business: business._id, table };
+}
+
+// A customer calls the waiter
+router.post(
+  "/:slug/calls",
+  wrap(async (req, res) => {
+    const where = await findTable(req.params.slug, req.body.table);
+    if (!where) return res.status(404).json({ message: "Waiter call is not available here" });
+    await WaiterCall.updateOne(where, { $setOnInsert: where }, { upsert: true });
+    res.status(201).json({ waiting: true });
+  })
+);
+
+// The customer's phone checks if the call is still waiting
+router.get(
+  "/:slug/calls/:table",
+  wrap(async (req, res) => {
+    const where = await findTable(req.params.slug, req.params.table);
+    if (!where) return res.status(404).json({ message: "Waiter call is not available here" });
+    res.json({ waiting: Boolean(await WaiterCall.exists(where)) });
   })
 );
 

@@ -22,6 +22,24 @@ function playBeep(ctx) {
   });
 }
 
+// a bell for waiter calls, so it sounds different from a new order
+function playRing(ctx) {
+  if (!ctx) return;
+  for (let i = 0; i < 6; i++) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = i % 2 ? 1600 : 2000;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const t = ctx.currentTime + i * 0.12;
+    gain.gain.setValueAtTime(0.5, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    osc.start(t);
+    osc.stop(t + 0.12);
+  }
+}
+
 const ago = (iso) => {
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1 ? "just now" : `${m} min ago`;
@@ -69,6 +87,7 @@ function OrderCard({ o, actions, onEdit }) {
 export default function Orders() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
+  const [calls, setCalls] = useState([]); // tables asking for a waiter
   const [error, setError] = useState("");
   const [soundOn, setSoundOn] = useState(false);
   const audioRef = useRef(null);
@@ -125,6 +144,40 @@ export default function Orders() {
     };
   }, []);
 
+  // ask for waiter calls every 3 seconds
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .getCalls()
+        .then((data) => alive && setCalls(data))
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 3000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  // keep ringing while a table is waiting
+  const callCount = calls.length;
+  useEffect(() => {
+    if (!callCount || !soundOn) return;
+    playRing(audioRef.current);
+    const timer = setInterval(() => playRing(audioRef.current), 4000);
+    return () => clearInterval(timer);
+  }, [callCount, soundOn]);
+
+  async function finishCall(id) {
+    try {
+      await api.finishCall(id);
+      setCalls((prev) => prev.filter((c) => c._id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   // the print station prints the bills that other devices asked for
   useEffect(() => {
     if (!station || printingRef.current) return;
@@ -153,12 +206,12 @@ export default function Orders() {
 
   // while orders wait for an answer: show a count in the tab title and repeat the beep
   useEffect(() => {
-    document.title = newCount ? `(${newCount}) New order!` : "Orders";
+    document.title = callCount ? "🔔 Waiter call!" : newCount ? `(${newCount}) New order!` : "Orders";
     if (!newCount || !soundOn) return;
     playBeep(audioRef.current);
     const timer = setInterval(() => playBeep(audioRef.current), 8000);
     return () => clearInterval(timer);
-  }, [newCount, soundOn]);
+  }, [newCount, soundOn, callCount]);
 
   async function enableSound() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -225,6 +278,21 @@ export default function Orders() {
           onSaved={(u) => setOrders((prev) => prev.map((o) => (o._id === u._id ? u : o)))}
           onClose={() => setEditing(null)}
         />
+      )}
+
+      {calls.length > 0 && (
+        <section>
+          <h2>Waiter calls ({calls.length})</h2>
+          {calls.map((c) => (
+            <article className="order-card new" key={c._id}>
+              <header>
+                <strong>🔔 Table {c.table}</strong>
+                <span className="muted small">{ago(c.createdAt)}</span>
+              </header>
+              <button className="btn" onClick={() => finishCall(c._id)}>Done</button>
+            </article>
+          ))}
+        </section>
       )}
 
       <div className="orders-grid">

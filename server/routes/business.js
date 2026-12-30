@@ -1,4 +1,5 @@
 const Order = require("../models/Order");
+const WaiterCall = require("../models/WaiterCall");
 const router = require("express").Router();
 const multer = require("multer");
 const auth = require("../middleware/auth");
@@ -154,7 +155,7 @@ router.patch(
     const items = (Array.isArray(req.body.items) ? req.body.items : [])
       .map((i) => ({
         name: String(i?.name || "").trim(),
-        price: Number(i?.price),
+        price: i?.price === "" ? NaN : Number(i?.price),
         qty: Math.floor(Number(i?.qty)),
       }))
       .filter((i) => i.name && i.price >= 0 && i.qty > 0);
@@ -173,4 +174,26 @@ router.patch(
     res.json(order);
   })
 );
+// tables that are waiting for a waiter, oldest first
+router.get(
+  "/me/calls",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business) return res.status(404).json({ message: "Business not found" });
+    res.json(await WaiterCall.find({ business: business._id }).sort({ createdAt: 1 }));
+  })
+);
+
+// the waiter has gone to the table
+router.delete(
+  "/me/calls/:id",
+  wrap(async (req, res) => {
+    const business = await Business.findOne({ owner: req.userId }).select("_id");
+    if (!business || !/^[a-f0-9]{24}$/i.test(req.params.id))
+      return res.status(404).json({ message: "Call not found" });
+    await WaiterCall.deleteOne({ _id: req.params.id, business: business._id });
+    res.json({ done: true });
+  })
+);
+
 module.exports = router;

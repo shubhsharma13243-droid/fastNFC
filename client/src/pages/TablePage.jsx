@@ -22,6 +22,8 @@ export default function TablePage() {
   const [order, setOrder] = useState(null); // the order placed from this table
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [waiter, setWaiter] = useState("idle"); // "idle", "sending" or "waiting"
+  const [waiterError, setWaiterError] = useState("");
 
   // load the business, and any order this phone already placed from this table
   useEffect(() => {
@@ -56,6 +58,40 @@ export default function TablePage() {
     return () => clearInterval(timer);
   }, [orderId, status, slug]);
 
+  // if this table already called (page was refreshed), show that
+  useEffect(() => {
+    api
+      .getCall(slug, table)
+      .then((c) => setWaiter(c.waiting ? "waiting" : "idle"))
+      .catch(() => {});
+  }, [slug, table]);
+
+  // while waiting, check if the staff pressed "Done"
+  useEffect(() => {
+    if (waiter !== "waiting") return;
+    const timer = setInterval(() => {
+      api
+        .getCall(slug, table)
+        .then((c) => {
+          if (!c.waiting) setWaiter("idle");
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waiter, slug, table]);
+
+  async function callWaiter() {
+    setWaiterError("");
+    setWaiter("sending");
+    try {
+      await api.callWaiter(slug, table);
+      setWaiter("waiting");
+    } catch (err) {
+      setWaiterError(err.message);
+      setWaiter("idle");
+    }
+  }
+
   const change = (id, delta) =>
     setCart((c) => {
       const qty = Math.max(0, Math.min(20, (c[id] || 0) + delta));
@@ -89,13 +125,49 @@ export default function TablePage() {
   if (!b.tableOrdering || !(table >= 1 && table <= b.tableCount))
     return <p className="center">Ordering is not available at this table.</p>;
 
+  // square, highlighted button for calling the waiter
+  const waiterButton = (
+    <button
+      onClick={callWaiter}
+      disabled={waiter !== "idle"}
+      style={{
+        marginLeft: "auto", // pushes it to the right side
+        flexShrink: 0,
+        width: 88,
+        height: 88,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 4,
+        padding: 6,
+        font: "inherit",
+        fontSize: ".8rem",
+        fontWeight: 700,
+        lineHeight: 1.2,
+        color: "#111",
+        background: waiter === "waiting" ? "#d8f3dc" : "#ffe500",
+        border: "2px solid #111",
+        borderRadius: 12,
+        cursor: waiter === "idle" ? "pointer" : "default",
+      }}
+    >
+      <span style={{ fontSize: "1.6rem" }}>{waiter === "waiting" ? "✅" : "🔔"}</span>
+      {waiter === "waiting" ? "Waiter coming" : waiter === "sending" ? "Calling..." : "Call waiter"}
+    </button>
+  );
+
   // after ordering: show the order and how it is going
   if (order) {
     const finished = order.status === "served" || order.status === "rejected";
     return (
       <main className="shop table-page">
         <div className="shop-body order-view">
-          <h1>Table {table}</h1>
+          <div style={{ display: "flex", alignItems: "center", gap: ".8rem" }}>
+            <h1>Table {table}</h1>
+            {waiterButton}
+          </div>
+          {waiterError && <p className="error">{waiterError}</p>}
           <p className={`status status-${order.status}`}>{STATUS_TEXT[order.status]}</p>
           <ul className="list">
             {order.items.map((i, k) => (
@@ -154,8 +226,9 @@ const shown = dishes.filter(
       <h1>{b.name}</h1>
       <span className="muted">Table {table}</span>
     </div>
+    {waiterButton}
   </div>
-
+        {waiterError && <p className="error">{waiterError}</p>}
         {dishes.length === 0 && <p className="muted">The menu is not ready yet.</p>}
         <input
   className="search"
