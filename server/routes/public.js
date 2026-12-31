@@ -64,7 +64,7 @@ router.get(
     const business = await Business.findOne({ slug: req.params.slug }).select("_id");
     if (!business) return res.status(404).json({ message: "Order not found" });
     const order = await Order.findOne({ _id: req.params.id, business: business._id }).select(
-      "status table total items createdAt"
+            "status table total discount items createdAt"
     );
     if (!order) return res.status(404).json({ message: "Order not found" });
     res.json(order);
