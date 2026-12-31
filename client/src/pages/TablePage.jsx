@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, assetUrl } from "../api";
-
+import { calculate } from "../printBill";
 const STATUS_TEXT = {
   new: "Order sent. Waiting for the cafe to accept it...",
   accepted: "Accepted! Your order is being prepared and will come to your table.",
@@ -33,17 +33,21 @@ export default function TablePage() {
         setB(data);
         document.title = `${data.name} - Table ${table}`;
       })
-      .catch(() => setMissing(true));
+          .catch((err) => setMissing(err.message === "Business not found" ? "notfound" : "offline"));
     try {
       const id = localStorage.getItem(storageKey);
       if (id)
         api
           .getOrder(slug, id)
           .then((o) => {
-            if (o.status === "served" || o.status === "rejected") localStorage.removeItem(storageKey);
+                       const old = Date.now() - new Date(o.createdAt) >3 * 60 * 60 * 1000; // 3 hours
+            if (old || o.status === "served" || o.status === "rejected") localStorage.removeItem(storageKey);
             else setOrder(o);
           })
-          .catch(() => localStorage.removeItem(storageKey));
+                    .catch((err) => {
+            // delete only if the server says this order does not exist
+            if (err.message === "Order not found") localStorage.removeItem(storageKey);
+          });
     } catch {}
   }, [slug, table]);
 
@@ -106,11 +110,18 @@ export default function TablePage() {
     setBusy(true);
     try {
       const items = Object.entries(cart).map(([id, qty]) => ({ id, qty }));
-      const res = await api.placeOrder(slug, { table, items });
-      const full = await api.getOrder(slug, res.id);
+            const res = await api.placeOrder(slug, { table, items });
+      // the order is saved on the server now, so remember its id first
       try {
         localStorage.setItem(storageKey, res.id);
       } catch {}
+      // if reading it back fails, show the order from the cart
+           const full = await api.getOrder(slug, res.id ).catch(() => ({
+        _id: res.id,
+        status: res.status,
+        total: res.total,
+        items: items.map((i) => ({ ...b.menu.find((d) => d._id === i.id), qty: i.qty })),
+      }));
       setOrder(full);
       setCart({});
     } catch (err) {
@@ -119,7 +130,13 @@ export default function TablePage() {
       setBusy(false);
     }
   }
-
+  if (missing === "offline")
+    return (
+      <div className="center">
+        <p>Could not connect. Please check your internet.</p>
+        <button className="btn" onClick={() => window.location.reload()}>Try again</button>
+      </div>
+    );
   if (missing) return <p className="center">We could not find this place.</p>;
   if (!b) return <p className="center">Loading...</p>;
   if (!b.tableOrdering || !(table >= 1 && table <= b.tableCount))
@@ -176,24 +193,20 @@ export default function TablePage() {
                 <span>₹{i.price * i.qty}</span>
               </li>
             ))}
+                          {calculate(b.billSettings || {}, order).sums.map(([label, value]) => (
+              <li key={label}>
+                <span>{label}</span>
+                <span>₹{value}</span>
+              </li>
+            ))}
             <li className="total">
               <span>Total</span>
-              <span>₹{order.total}</span>
+              <span>₹{calculate(b.billSettings || {}, order).total}</span>
             </li>
           </ul>
-          {finished && (
-            <button
-              className="btn"
-              onClick={() => {
-                setOrder(null);
-                try {
-                  localStorage.removeItem(storageKey);
-                } catch {}
-              }}
-            >
-              Order something else
-            </button>
-          )}
+                    <button className="btn" onClick={() => setOrder(null)}>
+            {finished ? "Order something else" : "Order more"}
+          </button>
           <footer>Powered by fastNFC</footer>
         </div>
       </main>
@@ -215,7 +228,8 @@ const shown = dishes.filter(
     return acc;
   }, {});
   const count = Object.values(cart).reduce((sum, q) => sum + q, 0);
-  const total = dishes.reduce((sum, d) => sum + d.price * (cart[d._id] || 0), 0);
+   const picked = dishes.map((d) => ({ price: d.price, qty: cart[d._id] || 0 }));
+  const { total } = calculate(b.billSettings || {}, { items: picked });
 
   return (
     <main className="shop table-page">

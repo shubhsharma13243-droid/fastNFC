@@ -14,9 +14,15 @@ export default function PublicPage() {
     api.getPublic(slug).then((data) => {
       setB(data);
       document.title = data.name;
-    }).catch(() => setMissing(true));
+       }).catch((err) => setMissing(err.message === "Business not found" ? "notfound" : "offline"));
   }, [slug]);
-
+  if (missing === "offline")
+    return (
+      <div className="center">
+        <p>Could not connect. Please check your internet.</p>
+        <button className="btn" onClick={() => window.location.reload()}>Try again</button>
+      </div>
+    );
   if (missing) return <p className="center">We could not find this business.</p>;
   if (!b) return <p className="center">Loading...</p>;
 
